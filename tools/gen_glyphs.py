@@ -14,7 +14,7 @@ plus two small fonts: tiny.png (3x5 timing digits) and count.png ("x3" counts at
 
 Sources / credits
   * skull: "Icons N Buttons" by IvoryRed (CC0 1.0) - https://ivoryred.itch.io/icons-n-buttons
-  * everything else drawn for this mod (MIT, same as the code). Kenney's CC0 "1-Bit Input
+  * everything else drawn for this mod (Apache-2.0, same as the code). Kenney's CC0 "1-Bit Input
     Prompts" mouse was tried, but its 2-texel outline is too heavy at this size.
 
 Usage:  python3 tools/gen_glyphs.py [--preview out.png]
