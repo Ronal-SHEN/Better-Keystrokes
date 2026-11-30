@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'better-keystrokes'
+
+// One subproject per (loader, Minecraft version) pair, e.g. :fabric-26.3, :neoforge-26.1 and :neoforge-1.21.11.
+// All of them compile the shared sources in src/; see build.gradle.
+def splitList = { String s -> s.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
+def mcVersions = splitList(providers.gradleProperty('bk.versions').get())
+def loaders = splitList(providers.gradleProperty('bk.loaders').get())
+
+mcVersions.each { mc ->
+    // A version may support only some loaders: "loaders=" in its gradle.properties (all loaders when absent).
+    def vprops = new Properties()
+    file("versions/${mc}/gradle.properties").withInputStream { vprops.load(it) }
+    def supported = vprops.loaders ? splitList(vprops.loaders as String) : loaders
+    loaders.findAll { it in supported }.each { loader ->
+        def name = "${loader}-${mc}"
+        def dir = file("versions/${mc}/${loader}")
+        dir.mkdirs()
+        include(name)
+        project(":${name}").projectDir = dir
+    }
+}

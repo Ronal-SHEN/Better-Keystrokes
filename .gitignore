@@ -1,0 +1,14 @@
+.gradle/
+build/
+out/
+run/
+run-e2e/
+runs/
+*.iml
+.idea/
+.vscode/
+.DS_Store
+versions/*/*/build/
+versions/*/*/run/
+versions/*/*/run-e2e/
+versions/*/*/.gradle/

@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "betterkeystrokes:font/count.png",
+      "height": 4,
+      "ascent": 3,
+      "chars": [
+        "x0123456789"
+      ]
+    }
+  ]
+}

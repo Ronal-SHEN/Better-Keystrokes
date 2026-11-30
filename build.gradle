@@ -1,0 +1,172 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.neoforged.moddev' version "${moddev_version}" apply false
+}
+
+// Every subproject is named "<loader>-<minecraft key>" (see settings.gradle) and compiles:
+//   src/common/            shared, loader independent code + assets
+//   src/compat/<overlay>/  code that differs between Minecraft versions (and loader API versions)
+//   src/<loader>/          loader entrypoints and metadata
+// 26.x is unobfuscated and compiled against Mojang names directly; on 1.21.11 ("obfuscated=true" in its
+// versions/ properties) Fabric compiles against Mojang mappings and Loom remaps to intermediary, while
+// NeoForge (Mojang names at runtime) is built the same way as on 26.x.
+subprojects { Project p ->
+    def (String loader, String mcKey) = p.name.split('-', 2)
+    def vprops = new Properties()
+    rootProject.file("versions/${mcKey}/gradle.properties").withInputStream { vprops.load(it) }
+    vprops.each { k, v -> p.ext.set(k as String, v) }
+    def splitList = { String s -> s ? s.split(',').collect { it.trim() }.findAll { !it.isEmpty() } : [] }
+    def compatOverlays = splitList(vprops.compat as String) + splitList(vprops["${loader}_compat"] as String)
+    def obfuscated = (vprops.obfuscated ?: 'false').toBoolean()
+    int javaVersion = (vprops.java_version ?: java_version) as int
+    // only Fabric remaps an obfuscated version; NeoForge runs on Mojang names
+    p.ext.bkRemapped = obfuscated && loader == 'fabric'
+
+    apply plugin: 'java'
+
+    p.group = maven_group
+    p.version = "${mod_version}+${mcKey}"
+    p.base.archivesName = "${mod_id}-${loader}"
+
+    p.java {
+        toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+        withSourcesJar()
+    }
+    p.tasks.withType(JavaCompile).configureEach {
+        options.release = javaVersion
+        options.encoding = 'UTF-8'
+    }
+
+    p.sourceSets.main {
+        java.srcDirs = [rootProject.file('src/common/java')] +
+                compatOverlays.collect { rootProject.file("src/compat/${it}/java") } +
+                [rootProject.file("src/${loader}/java")]
+        resources.srcDirs = [rootProject.file('src/common/resources'), rootProject.file("src/${loader}/resources")]
+    }
+
+    p.repositories {
+        maven {
+            name = 'TerraformersMC'
+            url = 'https://maven.terraformersmc.com/releases'
+            content { includeGroup 'com.terraformersmc' }
+        }
+    }
+
+    def templateProps = [
+            mod_id         : mod_id,
+            mod_name       : mod_name,
+            mod_version    : p.version,
+            mod_license    : mod_license,
+            mod_authors    : mod_authors,
+            mod_description: mod_description,
+            fabric_mc_range: vprops.fabric_mc_range,
+            neoforge_mc_range: vprops.neoforge_mc_range ?: '',
+            neoforge_dep_range: vprops.neoforge_dep_range ?: '',
+            fabric_loader_version: fabric_loader_version,
+            fabric_keymapping_module: vprops.fabric_keymapping_module ?: '',
+            java_version   : javaVersion,
+    ]
+    p.tasks.named('processResources', ProcessResources) {
+        inputs.properties templateProps
+        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', "${mod_id}.mixins.json".toString()]) {
+            expand templateProps
+        }
+    }
+
+    p.tasks.named('jar', Jar) {
+        from(rootProject.file('LICENSE')) { rename { "${it}_${mod_id}" } }
+    }
+
+    if (loader == 'fabric' && obfuscated) {
+        apply plugin: 'net.fabricmc.fabric-loom-remap'
+
+        p.dependencies {
+            minecraft "com.mojang:minecraft:${vprops.minecraft_version}"
+            mappings p.loom.officialMojangMappings()
+            modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+            modImplementation "net.fabricmc.fabric-api:fabric-api:${vprops.fabric_api_version}"
+            modCompileOnly "com.terraformersmc:modmenu:${vprops.modmenu_version}"
+        }
+    } else if (loader == 'fabric') {
+        apply plugin: 'net.fabricmc.fabric-loom'
+
+        p.dependencies {
+            minecraft "com.mojang:minecraft:${vprops.minecraft_version}"
+            implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+            implementation "net.fabricmc.fabric-api:fabric-api:${vprops.fabric_api_version}"
+            compileOnly "com.terraformersmc:modmenu:${vprops.modmenu_version}"
+        }
+    }
+
+    if (loader == 'fabric') {
+        p.loom {
+            runs {
+                client {
+                    client()
+                    configName = "Fabric Client ${mcKey}"
+                    runDir = 'run'
+                }
+                // Scripted end-to-end test: creates a world, injects real input events,
+                // triggers damage/knockback, takes screenshots and exits.
+                e2e {
+                    client()
+                    configName = "Fabric E2E ${mcKey}"
+                    runDir = 'run-e2e'
+                    vmArg '-Dbetterkeystrokes.selftest=true'
+                    programArgs '--width', '1280', '--height', '720'
+                }
+                // Same, but waits for real OS input from tools/os_input.swift (tools/e2e-os.sh).
+                e2eOs {
+                    client()
+                    configName = "Fabric E2E OS input ${mcKey}"
+                    runDir = 'run-e2e'
+                    vmArg '-Dbetterkeystrokes.selftest=os'
+                    programArgs '--width', '1280', '--height', '720'
+                }
+            }
+        }
+    } else if (loader == 'neoforge') {
+        apply plugin: 'net.neoforged.moddev'
+
+        p.neoForge {
+            version = vprops.neoforge_version
+            runs {
+                client {
+                    client()
+                    gameDirectory = p.file('run')
+                }
+                e2e {
+                    client()
+                    gameDirectory = p.file('run-e2e')
+                    systemProperty 'betterkeystrokes.selftest', 'true'
+                    programArguments.addAll('--width', '1280', '--height', '720')
+                }
+                e2eOs {
+                    client()
+                    gameDirectory = p.file('run-e2e')
+                    systemProperty 'betterkeystrokes.selftest', 'os'
+                    programArguments.addAll('--width', '1280', '--height', '720')
+                }
+            }
+            mods {
+                "${mod_id}" {
+                    sourceSet(p.sourceSets.main)
+                }
+            }
+        }
+    } else {
+        throw new GradleException("Unknown loader '${loader}' in project ${p.name}")
+    }
+}
+
+// Copies every built jar into build/libs/ so all loader / version combinations sit in one place.
+tasks.register('collectJars', Copy) {
+    group = 'build'
+    description = 'Builds all variants and collects the mod jars into build/libs.'
+    subprojects.each { sp ->
+        dependsOn sp.tasks.named('build')
+        // jar names look like betterkeystrokes-fabric-1.0.0+26.3.jar; Fabric on an obfuscated version ships the remapped jar
+        from(sp.tasks.named(sp.ext.bkRemapped ? 'remapJar' : 'jar'))
+    }
+    into layout.buildDirectory.dir('libs')
+}

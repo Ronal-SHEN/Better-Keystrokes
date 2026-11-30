@@ -1,0 +1,23 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "betterkeystrokes:font/icons_hd.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": [
+        ""
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "betterkeystrokes:font/icons.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": [
+        "",
+        ""
+      ]
+    }
+  ]
+}

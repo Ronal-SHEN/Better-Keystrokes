@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "icon": "assets/${mod_id}/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["starship.betterkeystrokes.fabric.BetterKeystrokesFabric"],
+    "modmenu": ["starship.betterkeystrokes.fabric.ModMenuIntegration"]
+  },
+  "mixins": [
+    {
+      "config": "${mod_id}.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${fabric_mc_range}",
+    "java": ">=${java_version}",
+    "${fabric_keymapping_module}": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

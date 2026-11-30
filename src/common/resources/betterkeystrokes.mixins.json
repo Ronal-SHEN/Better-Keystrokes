@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "starship.betterkeystrokes.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "client": [
+    "HudRenderMixin",
+    "KeyboardHandlerInvoker",
+    "KeyboardHandlerMixin",
+    "LivingEntityMixin",
+    "MinecraftMixin",
+    "MouseHandlerInvoker",
+    "MouseHandlerMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
